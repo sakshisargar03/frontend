@@ -24,7 +24,7 @@ import BalanceTrendPage from "./pages/BalanceTrend";
 import RegisterPage from "./pages/Register";
 import LoginPage from "./pages/Login";
 import VerifyOtpPage from "./pages/Verify-Otp";
-import label from "./pages/Label";
+import LabelPage from "./pages/Label";
 
 const router =
   createBrowserRouter([
@@ -98,11 +98,11 @@ const router =
           path: "verify-otp",
           element: <VerifyOtpPage />,
         },
-
         {
           path: "labels",
-          element: <label />,
-        },
+          element: <LabelPage />,
+        }
+      
       ],
     },
   ]);

@@ -1,291 +1,713 @@
-import React, { useEffect, useMemo, useState } from "react"
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+} from "react"
 
 interface Transaction {
   _id?: string
   account: string
   category: string
+  label: string
   amount: number
-  reason: string
   date: string
   time: string
   type: "Income" | "Expense"
-  oldBalance?: number
-  newBalance?: number
 }
 
 export default function RecordsPage() {
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [showModal, setShowModal] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
 
-  const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState("All")
+  const [transactions, setTransactions] =
+    useState<Transaction[]>([])
 
-  const [form, setForm] = useState<Transaction>({
-    account: "",
-    category: "",
-    amount: 0,
-    reason: "",
-    date: "",
-    time: "",
-    type: "Expense",
-  })
+  const [accounts, setAccounts] =
+    useState<any[]>([])
 
-  /* ================= LOAD ================= */
-  const loadTransactions = () => {
-    const saved = JSON.parse(localStorage.getItem("transactions") || "[]")
-    setTransactions(saved)
-  }
+  const [categories, setCategories] =
+    useState<any[]>([])
 
-  useEffect(() => {
-    loadTransactions()
+  const [labels, setLabels] =
+    useState<any[]>([])
 
-    const handler = () => loadTransactions()
+  const [showModal, setShowModal] =
+    useState(false)
 
-    window.addEventListener("transactionsUpdated", handler)
-    window.addEventListener("storage", handler)
+  const [editId, setEditId] =
+    useState<string | null>(null)
 
-    return () => {
-      window.removeEventListener("transactionsUpdated", handler)
-      window.removeEventListener("storage", handler)
-    }
-  }, [])
+  const [search, setSearch] =
+    useState("")
 
-  /* ================= OPEN ADD ================= */
-  const openAdd = () => {
-    setForm({
+  const [filter, setFilter] =
+    useState("All")
+
+  const [form, setForm] =
+    useState<Transaction>({
       account: "",
       category: "",
+      label: "",
       amount: 0,
-      reason: "",
       date: "",
       time: "",
       type: "Expense",
     })
+
+  /* ================= LOAD ================= */
+
+  useEffect(() => {
+
+    const savedTransactions =
+      JSON.parse(
+        localStorage.getItem("transactions") || "[]"
+      )
+
+    const savedAccounts =
+      JSON.parse(
+        localStorage.getItem("accounts") || "[]"
+      )
+
+    const savedCategories =
+      JSON.parse(
+        localStorage.getItem("categories") || "[]"
+      )
+
+    const savedLabels =
+      JSON.parse(
+        localStorage.getItem("labels") || "[]"
+      )
+
+    console.log("Accounts:", savedAccounts)
+    console.log("Categories:", savedCategories)
+    console.log("Labels:", savedLabels)
+
+    setTransactions(savedTransactions)
+
+    setAccounts(savedAccounts)
+
+    setCategories(savedCategories)
+
+    setLabels(savedLabels)
+
+  }, [])
+
+  /* ================= OPEN ADD ================= */
+
+  const openAdd = () => {
+
+    const now = new Date()
+
+    const currentDate =
+      now.toISOString().split("T")[0]
+
+    const currentTime =
+      now.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+
+    setForm({
+      account: "",
+      category: "",
+      label: "",
+      amount: 0,
+      date: currentDate,
+      time: currentTime,
+      type: "Expense",
+    })
+
     setEditId(null)
+
     setShowModal(true)
   }
 
   /* ================= OPEN EDIT ================= */
-  const openEdit = (item: Transaction) => {
-    setForm(item)
-    setEditId(item._id || null)
-    setShowModal(true)
-  }
 
-  /* ================= SAVE (ADD + EDIT) ================= */
+  const openEdit =
+    (item: Transaction) => {
+
+      const now = new Date()
+
+      const currentTime =
+        now.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        })
+
+      setForm({
+        ...item,
+        time: currentTime,
+      })
+
+      setEditId(
+        item._id || null
+      )
+
+      setShowModal(true)
+    }
+
+  /* ================= SAVE ================= */
+
   const saveTransaction = () => {
-    const accounts = JSON.parse(localStorage.getItem("accounts") || "[]")
 
-    const selectedAccount = accounts.find(
-      (acc: any) => acc.accountName === form.account
-    )
+    if (
+      !form.account ||
+      !form.category ||
+      !form.amount ||
+      !form.date
+    ) {
+      alert("Fill all fields")
+      return
+    }
 
-    const oldBalance = selectedAccount?.balance || 0
-
-    const newBalance =
-      form.type === "Income"
-        ? oldBalance + Number(form.amount)
-        : oldBalance - Number(form.amount)
-
-    const updatedAccounts = accounts.map((acc: any) =>
-      acc.accountName === form.account
-        ? { ...acc, balance: newBalance }
-        : acc
-    )
-
-    localStorage.setItem("accounts", JSON.stringify(updatedAccounts))
-
-    let updated = [...transactions]
+    let updated =
+      [...transactions]
 
     const data: Transaction = {
       ...form,
-      oldBalance,
-      newBalance,
-      _id: editId || Date.now().toString(),
+
+      _id:
+        editId ||
+        Date.now().toString(),
     }
 
     if (editId) {
-      updated = updated.map((t) =>
-        t._id === editId ? data : t
-      )
+
+      updated =
+        updated.map((t) =>
+          t._id === editId
+            ? data
+            : t
+        )
+
     } else {
+
       updated.unshift(data)
     }
 
     setTransactions(updated)
-    localStorage.setItem("transactions", JSON.stringify(updated))
 
-    window.dispatchEvent(new Event("transactionsUpdated"))
+    localStorage.setItem(
+      "transactions",
+      JSON.stringify(updated)
+    )
 
     setShowModal(false)
+
     setEditId(null)
   }
 
   /* ================= DELETE ================= */
-  const deleteTransaction = (id?: string) => {
-    const updated = transactions.filter((item) => item._id !== id)
 
-    setTransactions(updated)
-    localStorage.setItem("transactions", JSON.stringify(updated))
+  const deleteTransaction =
+    (id?: string) => {
 
-    window.dispatchEvent(new Event("transactionsUpdated"))
-  }
+      const updated =
+        transactions.filter(
+          (item) =>
+            item._id !== id
+        )
+
+      setTransactions(updated)
+
+      localStorage.setItem(
+        "transactions",
+        JSON.stringify(updated)
+      )
+    }
 
   /* ================= FILTER ================= */
-  const filtered = transactions.filter((item) => {
-    const matchSearch = `
-      ${item.account}
-      ${item.category}
-      ${item.reason}
-    `.toLowerCase().includes(search.toLowerCase())
 
-    if (filter === "All") return matchSearch
-    return item.type === filter && matchSearch
-  })
+  const filtered =
+    transactions.filter((item) => {
+
+      const text =
+        `
+        ${item.account}
+        ${item.category}
+        ${item.label}
+      `
+          .toLowerCase()
+
+      const matchSearch =
+        text.includes(
+          search.toLowerCase()
+        )
+
+      if (filter === "All")
+        return matchSearch
+
+      return (
+        item.type === filter &&
+        matchSearch
+      )
+    })
 
   /* ================= ANALYTICS ================= */
-  const analytics = useMemo(() => {
-    const income = transactions
-      .filter((x) => x.type === "Income")
-      .reduce((a, b) => a + b.amount, 0)
 
-    const expense = transactions
-      .filter((x) => x.type === "Expense")
-      .reduce((a, b) => a + b.amount, 0)
+  const analytics =
+    useMemo(() => {
 
-    return {
-      income,
-      expense,
-      total: income - expense,
-    }
-  }, [transactions])
+      const income =
+        transactions
+          .filter(
+            (x) =>
+              x.type ===
+              "Income"
+          )
+          .reduce(
+            (a, b) =>
+              a + b.amount,
+            0
+          )
+
+      const expense =
+        transactions
+          .filter(
+            (x) =>
+              x.type ===
+              "Expense"
+          )
+          .reduce(
+            (a, b) =>
+              a + b.amount,
+            0
+          )
+
+      return {
+        income,
+        expense,
+        total:
+          income - expense,
+      }
+
+    }, [transactions])
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] p-6">
+
+    <div className="min-h-screen bg-gray-100 p-5">
 
       {/* HEADER */}
-      <div className="flex justify-between items-center bg-white p-6 rounded-2xl mb-6">
-        <h1 className="text-3xl font-bold">Records</h1>
+
+      <div className="bg-white rounded-2xl p-5 border mb-5 flex justify-between items-center">
+
+        <div>
+
+          <h1 className="text-2xl font-bold">
+            Records
+          </h1>
+
+          <p className="text-sm text-gray-500 mt-1">
+            Manage Transactions
+          </p>
+
+        </div>
 
         <button
           onClick={openAdd}
-          className="bg-black text-white px-5 py-2 rounded-xl"
+          className="bg-black text-white px-4 py-2 rounded-xl text-sm"
         >
-          + Add Record
+          + Add
         </button>
+
       </div>
 
-      {/* ANALYTICS */}
-      <div className="grid md:grid-cols-3 gap-5 mb-6">
-        <div className="bg-white p-5 rounded-2xl">Total ₹{analytics.total}</div>
-        <div className="bg-white p-5 rounded-2xl text-green-600">Income ₹{analytics.income}</div>
-        <div className="bg-white p-5 rounded-2xl text-red-500">Expense ₹{analytics.expense}</div>
+      {/* CARDS */}
+
+      <div className="grid md:grid-cols-3 gap-4 mb-5">
+
+        <div className="bg-white p-4 rounded-2xl border">
+          <p className="text-xs text-gray-400">
+            Total
+          </p>
+
+          <h1 className="text-2xl font-bold mt-1">
+            ₹{analytics.total}
+          </h1>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border">
+          <p className="text-xs text-gray-400">
+            Income
+          </p>
+
+          <h1 className="text-2xl font-bold text-green-600 mt-1">
+            ₹{analytics.income}
+          </h1>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border">
+          <p className="text-xs text-gray-400">
+            Expense
+          </p>
+
+          <h1 className="text-2xl font-bold text-red-500 mt-1">
+            ₹{analytics.expense}
+          </h1>
+        </div>
+
       </div>
 
-      {/* LIST */}
+      {/* SEARCH */}
+
+      <div className="bg-white rounded-2xl p-4 border mb-5 flex flex-col md:flex-row gap-3 justify-between">
+
+        <input
+          type="text"
+          placeholder="Search"
+          value={search}
+          onChange={(e) =>
+            setSearch(
+              e.target.value
+            )
+          }
+          className="border rounded-xl px-4 py-2 text-sm w-full md:w-[250px]"
+        />
+
+        <div className="flex gap-2">
+
+          {[
+            "All",
+            "Income",
+            "Expense",
+          ].map((item) => (
+
+            <button
+              key={item}
+              onClick={() =>
+                setFilter(item)
+              }
+              className={`px-4 py-2 rounded-xl text-sm ${
+                filter === item
+                  ? "bg-black text-white"
+                  : "bg-gray-200"
+              }`}
+            >
+              {item}
+            </button>
+
+          ))}
+
+        </div>
+
+      </div>
+
+      {/* RECORDS */}
+
       <div className="space-y-4">
 
-        {filtered.map((item) => (
+        {filtered.length === 0 ? (
 
-          <div key={item._id} className="bg-white p-5 rounded-2xl border">
-
-            <div className="flex justify-between">
-
-              <div>
-                <h2 className="font-bold">{item.category}</h2>
-                <p>{item.reason}</p>
-                <p className="text-blue-600">🏦 {item.account}</p>
-                <p className="text-xs text-gray-400">{item.date} {item.time}</p>
-              </div>
-
-              <div className="text-right">
-                <p className={item.type === "Income" ? "text-green-600" : "text-red-500"}>
-                  {item.type === "Income" ? "+" : "-"} ₹{item.amount}
-                </p>
-              </div>
-
-            </div>
-
-            <div className="flex gap-3 mt-4">
-
-              <button
-                onClick={() => openEdit(item)}
-                className="px-4 py-2 bg-gray-100 rounded-xl"
-              >
-                Edit
-              </button>
-
-              <button
-                onClick={() => deleteTransaction(item._id)}
-                className="px-4 py-2 bg-red-100 text-red-600 rounded-xl"
-              >
-                Delete
-              </button>
-
-            </div>
-
+          <div className="bg-white border rounded-2xl p-10 text-center text-gray-400">
+            No Records
           </div>
-        ))}
+
+        ) : (
+
+          filtered.map((item) => (
+
+            <div
+              key={item._id}
+              className="bg-white border rounded-2xl p-5"
+            >
+
+              <div className="flex justify-between items-start">
+
+                <div>
+
+                  <h1 className="text-2xl font-bold text-gray-900">
+                    {item.account}
+                  </h1>
+
+                  <p className="text-xs text-gray-400 mt-1">
+                    {item.date} • {item.time}
+                  </p>
+
+                  <div className="flex gap-2 mt-4 flex-wrap">
+
+                    <span className="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xs">
+                      {item.category}
+                    </span>
+
+                    <span className="bg-pink-100 text-pink-700 px-3 py-1 rounded-full text-xs">
+                      {item.label}
+                    </span>
+
+                  </div>
+
+                </div>
+
+                <div className="text-right">
+
+                  <h1
+                    className={`text-3xl font-bold ${
+                      item.type === "Income"
+                        ? "text-green-600"
+                        : "text-red-500"
+                    }`}
+                  >
+                    {item.type === "Income"
+                      ? "+"
+                      : "-"}
+                    ₹{item.amount}
+                  </h1>
+
+                  <p className="text-xs text-gray-400 mt-1">
+                    {item.type}
+                  </p>
+
+                </div>
+
+              </div>
+
+              <div className="flex gap-3 mt-5">
+
+                <button
+                  onClick={() =>
+                    openEdit(item)
+                  }
+                  className="bg-yellow-100 text-yellow-700 px-4 py-2 rounded-xl text-sm"
+                >
+                  Edit
+                </button>
+
+                <button
+                  onClick={() =>
+                    deleteTransaction(
+                      item._id
+                    )
+                  }
+                  className="bg-red-100 text-red-600 px-4 py-2 rounded-xl text-sm"
+                >
+                  Delete
+                </button>
+
+              </div>
+
+            </div>
+
+          ))
+        )}
+
       </div>
 
-      {/* MODAL (ADD / EDIT) */}
+      {/* MODAL */}
+
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
 
-          <div className="bg-white p-6 rounded-2xl w-[400px]">
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
 
-            <h2 className="text-xl font-bold mb-4">
-              {editId ? "Edit Record" : "Add Record"}
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+
+            <h2 className="text-xl font-bold mb-5">
+
+              {editId
+                ? "Edit Record"
+                : "Add Record"}
+
             </h2>
 
-            <input
-              placeholder="Account"
-              value={form.account}
-              onChange={(e) => setForm({ ...form, account: e.target.value })}
-              className="w-full border p-2 mb-2"
-            />
+            <div className="space-y-3">
 
-            <input
-              placeholder="Category"
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full border p-2 mb-2"
-            />
+              {/* ACCOUNT */}
 
-            <input
-              type="number"
-              placeholder="Amount"
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })}
-              className="w-full border p-2 mb-2"
-            />
+              <select
+                value={form.account}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    account:
+                      e.target.value,
+                  })
+                }
+                className="w-full border rounded-xl px-4 py-3 text-sm"
+              >
 
-            <input
-              placeholder="Reason"
-              value={form.reason}
-              onChange={(e) => setForm({ ...form, reason: e.target.value })}
-              className="w-full border p-2 mb-2"
-            />
+                <option value="">
+                  Select Account
+                </option>
 
-            <select
-              value={form.type}
-              onChange={(e) =>
-                setForm({ ...form, type: e.target.value as "Income" | "Expense" })
-              }
-              className="w-full border p-2 mb-2"
-            >
-              <option>Income</option>
-              <option>Expense</option>
-            </select>
+                {accounts.map((acc: any, index) => (
 
-            <div className="flex gap-2 mt-3">
+                  <option
+                    key={acc._id || index}
+                    value={
+                      acc.accountName ||
+                      acc.name
+                    }
+                  >
+                    {
+                      acc.accountName ||
+                      acc.name
+                    }
+                  </option>
 
-              <button onClick={() => setShowModal(false)} className="w-full border p-2">
+                ))}
+
+              </select>
+
+              {/* CATEGORY */}
+
+              <select
+                value={form.category}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    category:
+                      e.target.value,
+                  })
+                }
+                className="w-full border rounded-xl px-4 py-3 text-sm"
+              >
+
+                <option value="">
+                  Select Category
+                </option>
+
+                {categories.map((cat: any, index) => (
+
+                  <option
+                    key={cat._id || index}
+                    value={
+                      cat.categoryName ||
+                      cat.name
+                    }
+                  >
+                    {
+                      cat.categoryName ||
+                      cat.name
+                    }
+                  </option>
+
+                ))}
+
+              </select>
+
+              {/* LABEL */}
+
+              <select
+                value={form.label}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    label:
+                      e.target.value,
+                  })
+                }
+                className="w-full border rounded-xl px-4 py-3 text-sm"
+              >
+
+                <option value="">
+                  Select Label
+                </option>
+
+                {labels.map((lbl: any, index) => (
+
+                  <option
+                    key={lbl._id || index}
+                    value={
+                      lbl.labelName ||
+                      lbl.name
+                    }
+                  >
+                    {
+                      lbl.labelName ||
+                      lbl.name
+                    }
+                  </option>
+
+                ))}
+
+              </select>
+
+              {/* AMOUNT */}
+
+              <input
+                type="number"
+                placeholder="Amount"
+                value={form.amount}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    amount:
+                      Number(
+                        e.target.value
+                      ),
+                  })
+                }
+                className="w-full border rounded-xl px-4 py-3 text-sm"
+              />
+
+              {/* DATE */}
+
+              <input
+                type="date"
+                value={form.date}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    date:
+                      e.target.value,
+                  })
+                }
+                className="w-full border rounded-xl px-4 py-3 text-sm"
+              />
+
+              {/* TIME */}
+
+              <input
+                type="text"
+                value={form.time}
+                readOnly
+                className="w-full border rounded-xl px-4 py-3 text-sm bg-gray-100"
+              />
+
+              {/* TYPE */}
+
+              <select
+                value={form.type}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    type:
+                      e.target.value as
+                        | "Income"
+                        | "Expense",
+                  })
+                }
+                className="w-full border rounded-xl px-4 py-3 text-sm"
+              >
+
+                <option>
+                  Income
+                </option>
+
+                <option>
+                  Expense
+                </option>
+
+              </select>
+
+            </div>
+
+            <div className="flex gap-3 mt-5">
+
+              <button
+                onClick={() =>
+                  setShowModal(false)
+                }
+                className="w-full border py-3 rounded-xl text-sm"
+              >
                 Cancel
               </button>
 
-              <button onClick={saveTransaction} className="w-full bg-black text-white p-2">
+              <button
+                onClick={
+                  saveTransaction
+                }
+                className="w-full bg-black text-white py-3 rounded-xl text-sm"
+              >
                 Save
               </button>
 
